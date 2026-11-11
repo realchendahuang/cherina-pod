@@ -34,3 +34,6 @@ private/
 # ZCode 会话产物
 .zcode/
 
+
+# Orbital 运行时状态，不进版本
+orbital/
