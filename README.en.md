@@ -26,6 +26,7 @@ Give it a podcast episode. It downloads the audio, transcribes it with **word-le
 
 - **`player.html`** — an offline listening page with a guided four-step method (blind listen → line-by-line drill → compare with translation → blind listen again), word-by-word highlighting, sentence loop, speed control, and a before/after self-rating that shows your progress.
 - **`handout.html`** — a printable side-by-side handout with a dictation mode and an answer key. Print to PDF from the browser.
+  To check a line without seeing the answer, open the part picker in the player, enter the printed line number and select **Replay**. Even a partial export keeps the handout numbers. Playback stops after that line.
 - **`notes.md`** — key phrases with meaning, original sentence and timestamp. Drop it into Obsidian.
 
 It also **detects and skips ads and sponsor reads**, builds a **single-file lesson with embedded audio** you can AirDrop to your phone, and keeps a **library page** with your streak, saved lines and spaced review.

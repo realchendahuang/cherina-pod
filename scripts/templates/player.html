@@ -193,7 +193,12 @@ a.round{text-decoration:none}
 .big{display:flex;align-items:baseline;gap:10px;margin-top:6px}
 .big b{font-size:40px;letter-spacing:-.03em;line-height:1}
 .delta{font-size:13px;font-weight:700;color:var(--acc-ink);background:var(--acc-soft);padding:3px 9px;border-radius:999px}
-.seglist{margin-top:14px;display:grid;gap:4px}
+.line-form{margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;font-size:14px}
+.line-form label,.line-form .sub{grid-column:1/-1}
+.line-form input{min-width:0;background:var(--track);color:var(--ink);border:1px solid var(--line);padding:0 12px;border-radius:12px;font:inherit;font-size:16px}
+.line-form .btn{height:44px;margin:0;padding:0 16px}
+.line-form .sub:empty{display:none}
+.seglist{margin-top:14px;display:grid;gap:4px;max-height:40dvh;overflow:auto}
 .sg{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;padding:12px 12px;border-radius:14px;text-align:left}
 .sg:hover{background:var(--track)}
 .sg.cur{background:var(--acc-soft)}
@@ -291,6 +296,7 @@ var L={zh:{
   r1done:"第一遍 {v}",r1sub:"接下来逐句磨，把没听懂的地方找出来。",doneT:"第 {n} 段完成",doneSub:"已完成 {d} / {t} 段",
   allDone:"整期练完了",tabS:"本段全文",tabN:"难点表达",noNotes:"这一期还没有难点表达",
   pickSeg:"选择段落",pickSub:"共 {t} 段，每段 2–3 分钟",
+  byLine:"按讲义编号重听",replayLine:"重听",missingLine:"找不到这一句。本文件包含第 {range} 句。",
   noAudio:"找不到音频 {p}，请把它和本页面放在同一个文件夹里。",playLine:"播放这一句",
   loopOn:"单句循环：开",loopOff:"单句循环：关",line:"第 {n} 句",wpm:"{w} 词/分",cpm:"{w} 字/分",group:"第 {n} 段",
   keys:"<kbd>空格</kbd> 播放 · <kbd>←</kbd><kbd>→</kbd> 上/下一句 · <kbd>R</kbd> 循环 · <kbd>T</kbd> 看原文 · <kbd>1</kbd>–<kbd>4</kbd> 切换步骤"
@@ -301,6 +307,7 @@ var L={zh:{
   r1done:"First listen: {v}",r1sub:"Now go line by line and find what you missed.",doneT:"Part {n} done",doneSub:"{d} / {t} parts done",
   allDone:"Episode complete",tabS:"Transcript",tabN:"Key phrases",noNotes:"No key phrases yet",
   pickSeg:"Choose a part",pickSub:"{t} parts, 2–3 minutes each",
+  byLine:"Handout line number",replayLine:"Replay",missingLine:"Line not found. Available in this file: {range}.",
   noAudio:"Audio {p} not found. Keep it in the same folder as this page.",playLine:"Play this line",
   loopOn:"Loop on",loopOff:"Loop off",line:"Line {n}",wpm:"{w} wpm",cpm:"{w} chars/min",group:"Part {n}",
   keys:"<kbd>Space</kbd> play · <kbd>←</kbd><kbd>→</kbd> prev/next · <kbd>R</kbd> loop · <kbd>T</kbd> reveal · <kbd>1</kbd>–<kbd>4</kbd> steps"
@@ -477,15 +484,40 @@ function closeSide(){$("side").classList.remove("open");}
 
 // ---------- 面板 ----------
 function openSheet(html,bind){var sh=$("sheet");sh.innerHTML='<div class="grab"></div>'+html;$("scrim").classList.add("on");sh.classList.add("on");if(bind)bind(sh);}
-function closeSheet(){$("scrim").classList.remove("on");$("sheet").classList.remove("on");}
+function closeSheet(){
+  if($("lineForm")){$("lineForm").remove();$("bSeg").focus();}
+  $("scrim").classList.remove("on");$("sheet").classList.remove("on");
+}
 $("scrim").onclick=closeSheet;
 function openSegs(){
-  var h='<h3>'+L.pickSeg+'</h3><div class="seglist">';
+  var first=S[0].label||S[0].n,last=S[S.length-1].label||S[S.length-1].n;
+  var range=first===last?String(first):first+"–"+last;
+  var h='<h3>'+L.pickSeg+'</h3>'+
+    '<form class="line-form" id="lineForm" tabindex="-1"><label for="lineNo">'+L.byLine+'</label>'+
+    '<input id="lineNo" inputmode="numeric" autocomplete="off" placeholder="'+esc(range)+'" aria-describedby="lineError">'+
+    '<button class="btn" type="submit">'+L.replayLine+'</button><div class="sub" id="lineError" role="status"></div></form>'+
+    '<div class="seglist">';
   G.forEach(function(g,k){var d=st.steps[g.n]||0,dots="";for(var q=0;q<4;q++)dots+='<i class="'+(q<d?"on":"")+'"></i>';
     h+='<button class="sg'+(k===st.seg?" cur":"")+'" data-k="'+k+'"><span class="k">'+esc(f(L.seg,{n:g.n}))+'</span><span class="tm">'+mmss(g.start)+'–'+mmss(g.end)+(g.rate?" · "+rateText(g):"")+'</span><span class="dots">'+dots+'</span></button>';});
   openSheet(h+'</div>',function(sh){
+    var input=$("lineNo");
+    input.oninput=function(){$("lineError").textContent="";input.removeAttribute("aria-invalid");};
+    $("lineForm").onsubmit=function(e){
+      e.preventDefault();
+      var value=input.value.trim().normalize("NFKC");
+      var i=/^[0-9]+$/.test(value)?S.findIndex(function(s){return +(s.label||s.n)===+value;}):-1;
+      if(i<0){
+        $("lineError").textContent=f(L.missingLine,{range:range});
+        input.setAttribute("aria-invalid","true");input.focus();input.select();return;
+      }
+      closeSheet();closeSide();
+      tab="s";loop=false;st.step=1;
+      goSeg(segOf(i),i);playSentence(i);
+    };
     sh.querySelectorAll(".sg").forEach(function(b){b.onclick=function(){closeSheet();goSeg(+b.dataset.k);};});
-    var c=sh.querySelector(".sg.cur");if(c)c.scrollIntoView({block:"center"});
+    var c=sh.querySelector(".sg.cur");if(c)c.parentNode.scrollTop=c.offsetTop-c.parentNode.offsetTop;
+    sh.scrollTop=0;
+    $("lineForm").focus({preventScroll:true});
   });
 }
 function openRate(which){
@@ -660,6 +692,7 @@ addEventListener("resize",center);
 document.addEventListener("keydown",function(e){
   if(e.metaKey||e.ctrlKey||e.altKey)return;
   if(e.key==="Escape"){closeSheet();closeSide();return;}
+  if(e.target.closest && e.target.closest("#lineForm"))return;
   if(e.key===" "){e.preventDefault();togglePlay();}
   else if(e.key==="ArrowRight"){e.preventDefault();next();}
   else if(e.key==="ArrowLeft"){e.preventDefault();prev();}
